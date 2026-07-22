@@ -56,7 +56,10 @@
     settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4v-.2a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H2.8v-4H3a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3A1.7 1.7 0 0 0 10 3v-.2h4V3a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9A1.7 1.7 0 0 0 21 10h.2v4H21a1.7 1.7 0 0 0-1.6 1Z"/>',
     download: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/>',
-    lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>'
+    lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+    sun: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2 12h2.5M19.5 12H22M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/>',
+    moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a7 7 0 1 0 10.5 10.5Z"/>',
+    refresh: '<path d="M4 12a8 8 0 0 1 13.7-5.6L20 8M20 4v4h-4"/><path d="M20 12a8 8 0 0 1-13.7 5.6L4 16M4 20v-4h4"/>'
   };
 
   function icon(name, className = '') {
@@ -347,6 +350,8 @@
 
   const initialState = {
     role: 'patient',
+    theme: null,
+    switches: {},
     tabs: { patient:'home', admin:'today', doctor:'day', manager:'dashboard' },
     booking: { step:1, service:'bbl', doctor:'bezrukova', date:1, time:'16:30' },
     upcomingConfirmed: false,
@@ -399,8 +404,24 @@
     try { localStorage.setItem('bc-one-state', JSON.stringify(state)); } catch (_) {}
   }
 
+  function systemTheme() {
+    try { return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; } catch (_) { return 'light'; }
+  }
+  function resolvedTheme() { return state.theme || systemTheme(); }
+  function applyTheme() {
+    const theme = resolvedTheme();
+    document.documentElement.setAttribute('data-theme', theme);
+    try { localStorage.setItem('bc-one-theme', state.theme || 'auto'); } catch (_) {}
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', theme === 'dark' ? '#17130f' : '#f5efe8'));
+  }
+
   function currentTab() { return state.tabs[state.role]; }
-  function setHash() { try { history.replaceState(null, '', `#${state.role}/${currentTab()}`); } catch (_) { location.hash = `${state.role}/${currentTab()}`; } }
+  function viewKey() { return `${state.role}/${currentTab()}`; }
+  function setHash() {
+    const target = `#${viewKey()}`;
+    if (location.hash === target) return;
+    try { history.pushState(null, '', target); } catch (_) { try { location.hash = viewKey(); } catch (__) {} }
+  }
 
   function parseHash() {
     const hash = location.hash.replace('#', '');
@@ -466,6 +487,10 @@
               <button class="btn small" onclick="BC.openTour()">${icon('play')} Тур</button>
               <button class="btn small secondary" onclick="BC.openInstall()">${icon('download')} Устройства</button>
             </div>
+            <div class="sidebar-card-actions" style="margin-top:8px">
+              <button class="btn small secondary" onclick="BC.toggleTheme()">${icon(resolvedTheme() === 'dark' ? 'sun' : 'moon')} ${resolvedTheme() === 'dark' ? 'Светлая' : 'Тёмная'}</button>
+              <button class="btn small secondary" onclick="BC.resetDemo()">${icon('refresh')} Сброс</button>
+            </div>
           </div>
         </div>
       </aside>`;
@@ -480,6 +505,7 @@
           <span><strong>Beauty Club</strong><span>${meta.label} · демо</span></span>
         </button>
         <div class="mobile-actions">
+          <button class="icon-button" onclick="BC.toggleTheme()" aria-label="Сменить тему">${icon(resolvedTheme() === 'dark' ? 'sun' : 'moon')}</button>
           <button class="icon-button has-dot" onclick="BC.openNotifications()" aria-label="Уведомления">${icon('bell')}</button>
           <button class="icon-button" onclick="BC.openRoles()" aria-label="Сменить роль">${icon(meta.icon)}</button>
         </div>
@@ -497,6 +523,7 @@
           <div class="page-subtitle">${subtitle}</div>
         </div>
         <div class="topbar-actions">
+          <button class="icon-button" onclick="BC.toggleTheme()" aria-label="Сменить тему">${icon(resolvedTheme() === 'dark' ? 'sun' : 'moon')}</button>
           <button class="icon-button" onclick="BC.openInstall()" aria-label="Открытие на устройствах">${icon('download')}</button>
           <button class="icon-button" onclick="BC.openTour()" aria-label="Демо-тур">${icon('play')}</button>
           <button class="icon-button has-dot" onclick="BC.openNotifications()" aria-label="Уведомления">${icon('bell')}</button>
@@ -520,7 +547,17 @@
     </nav>`;
   }
 
+  let prevViewKey = null;
   function renderApp() {
+    const key = viewKey();
+    const hadShell = !!$('main-content');
+    const sameView = hadShell && key === prevViewKey;
+    // Сохраняем позицию прокрутки и фокус, чтобы обновления внутри экрана не «дёргали» страницу.
+    const scrollY = window.scrollY;
+    const active = document.activeElement;
+    const activeId = active && active.id ? active.id : null;
+    const caret = active && typeof active.selectionStart === 'number' ? active.selectionStart : null;
+
     setHash();
     const root = $('app');
     root.innerHTML = `
@@ -529,12 +566,22 @@
         <div class="main-shell">
           ${mobileHeader()}
           ${topbar()}
-          <main class="main-content" id="main-content">${renderPage()}</main>
+          <main class="main-content${sameView ? '' : ' view-enter'}" id="main-content">${renderPage()}</main>
           ${mobileBottomNav()}
         </div>
       </div>`;
     saveState();
-    window.scrollTo({ top: 0, behavior: 'auto' });
+    prevViewKey = key;
+
+    if (sameView) {
+      window.scrollTo({ top: scrollY, behavior: 'auto' });
+      if (activeId) {
+        const el = $(activeId);
+        if (el) { try { el.focus({ preventScroll: true }); if (caret != null && el.setSelectionRange) el.setSelectionRange(caret, caret); } catch (_) {} }
+      }
+    } else {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
   }
 
   function renderPage() {
@@ -645,7 +692,7 @@
     let content = '';
 
     if (booking.step === 1) {
-      content = `<div class="grid-compact-aside"><div class="card"><div class="section-heading"><div><h3>1. Выберите услугу</h3><p>Можно записаться на разовую процедуру или этап курса</p></div></div><div class="option-list">${SERVICES.slice(0,9).map((service) => optionService(service, booking.service === service.id)).join('')}</div></div><div class="card soft"><h3 class="card-title">Умная запись</h3><p class="card-subtitle">Приложение предлагает не только свободное время, но и правильное окно внутри курса лечения.</p><div class="divider"></div><div class="notice green">По вашему плану рекомендовано записаться на аппаратный этап с 17 по 23 июля.</div></div></div>`;
+      content = `<div class="grid-compact-aside"><div class="card"><div class="section-heading"><div><h3>1. Выберите услугу</h3><p>Можно записаться на разовую процедуру или этап курса</p></div></div><div class="option-list">${SERVICES.map((service) => optionService(service, booking.service === service.id)).join('')}</div></div><div class="card soft"><h3 class="card-title">Умная запись</h3><p class="card-subtitle">Приложение предлагает не только свободное время, но и правильное окно внутри курса лечения.</p><div class="divider"></div><div class="notice green">По вашему плану рекомендовано записаться на аппаратный этап с 17 по 23 июля.</div></div></div>`;
     }
 
     if (booking.step === 2) {
@@ -722,7 +769,7 @@
           <div class="payment-list">${PAYMENTS.map((payment, index) => paymentRow(payment, index)).join('')}</div>
         </div>
         <aside class="grid">
-          <div class="certificate-card"><div class="row"><span class="pill rose">Подарочный сертификат</span>${icon('gift')}</div><h3 class="card-title" style="margin-top:12px">${fmt(PATIENT.certificate)}</h3><p class="card-subtitle">Можно применить к процедуре или передать близкому человеку.</p><div class="certificate-code"><span>BC-GIFT-2026</span><button class="section-action" onclick="BC.copyCertificate()">Копировать</button></div></div>
+          <div class="certificate-card"><div class="row"><span class="pill rose">Подарочный сертификат</span>${icon('gift')}</div><h3 class="card-title" style="margin-top:12px">${fmt(PATIENT.certificate)}</h3><p class="card-subtitle">Можно применить к процедуре или передать близкому человеку.</p><div class="certificate-code"><span>BC-GIFT-2026</span><button class="section-action" onclick="BC.copyCertificate()">Копировать</button></div><div class="section button-row"><button class="btn small" onclick="BC.openCertificate()">${icon('gift')} Оформить или подарить</button></div></div>
           <div class="card soft"><h3 class="card-title">Пакет курса</h3><p class="card-subtitle">${PATIENT.program} · ${PATIENT.programDays}</p><div class="divider"></div><div class="row"><span class="small muted">Стоимость</span><strong>${fmt(PATIENT.total)}</strong></div><div class="row" style="margin-top:8px"><span class="small muted">Следующий платёж</span><strong>${fmt(PATIENT.nextPayment)}</strong></div><div class="row" style="margin-top:8px"><span class="small muted">Дата</span><strong>${PATIENT.nextPaymentDate}</strong></div><div class="divider"></div><button class="btn full secondary" onclick="BC.openComparePrograms()">Сравнить пакеты</button></div>
         </aside>
       </section>`;
@@ -780,7 +827,7 @@
   }
 
   function patientProfile() {
-    return `<div class="grid-main-aside"><div class="grid"><div class="patient-snapshot"><div class="patient-snapshot-grid"><div><span class="pill green">Карта ${PATIENT.id}</span><h2>${PATIENT.name}</h2><p class="card-subtitle">${PATIENT.phone}<br>${PATIENT.program} · ${PATIENT.doctor}<br>${PATIENT.report}</p></div><div class="grid-2"><div class="metric-card"><strong>${PATIENT.bonuses}</strong><span>бонусов</span></div><div class="metric-card"><strong>${state.completedStages}/${COURSE_STAGES.length}</strong><span>этапов курса</span></div></div></div></div><div class="card"><div class="section-heading"><div><h3>Документы и согласия</h3><p>Юридический и медицинский контур</p></div></div>${profileRow('Согласие на обработку персональных данных','Подписано','green')}${profileRow('Информированное согласие на процедуры','Перед каждым этапом','orange')}${profileRow('Политика конфиденциальности','Открыть','blue')}${profileRow('Медицинские противопоказания','Заполняет врач','rose')}</div></div><aside class="grid"><div class="card"><h3 class="card-title">Уведомления</h3><p class="card-subtitle">Push, SMS и сервисные сообщения</p><div class="divider"></div>${toggleRow('Push-уведомления','За 24 часа и за 3 часа',true)}${toggleRow('SMS','Резервный канал',true)}${toggleRow('WhatsApp','Сопровождение курса',true)}</div><div class="card soft"><h3 class="card-title">Поддержка</h3><p class="card-subtitle">Администратор поможет с записью, оплатой или выбором процедуры.</p><div class="section button-row"><a class="btn small" href="tel:+79147101816">${icon('phone')} Позвонить</a><button class="btn small secondary" onclick="BC.go('support')">${icon('message')} Написать</button></div></div></aside></div>`;
+    return `<div class="grid-main-aside"><div class="grid"><div class="patient-snapshot"><div class="patient-snapshot-grid"><div><span class="pill green">Карта ${PATIENT.id}</span><h2>${PATIENT.name}</h2><p class="card-subtitle">${PATIENT.phone}<br>${PATIENT.program} · ${PATIENT.doctor}<br>${PATIENT.report}</p></div><div class="grid-2"><div class="metric-card"><strong>${PATIENT.bonuses}</strong><span>бонусов</span></div><div class="metric-card"><strong>${state.completedStages}/${COURSE_STAGES.length}</strong><span>этапов курса</span></div></div></div></div><div class="card"><div class="section-heading"><div><h3>Документы и согласия</h3><p>Юридический и медицинский контур</p></div></div>${profileRow('Согласие на обработку персональных данных','Подписано','green')}${profileRow('Информированное согласие на процедуры','Перед каждым этапом','orange')}${profileRow('Политика конфиденциальности','Открыть','blue')}${profileRow('Медицинские противопоказания','Заполняет врач','rose')}</div></div><aside class="grid"><div class="card"><h3 class="card-title">Уведомления</h3><p class="card-subtitle">Push, SMS и сервисные сообщения</p><div class="divider"></div>${toggleRow('Push-уведомления','За 24 часа и за 3 часа',true,'notif-push')}${toggleRow('SMS','Резервный канал',true,'notif-sms')}${toggleRow('WhatsApp','Сопровождение курса',true,'notif-wa')}</div><div class="card soft"><h3 class="card-title">Поддержка</h3><p class="card-subtitle">Администратор поможет с записью, оплатой или выбором процедуры.</p><div class="section button-row"><a class="btn small" href="tel:+79147101816">${icon('phone')} Позвонить</a><button class="btn small secondary" onclick="BC.go('support')">${icon('message')} Написать</button></div></div></aside></div>`;
   }
 
 
@@ -810,7 +857,7 @@
 
   function supportFaqCard(faq) {
     const meta = supportLevelMeta(faq.level);
-    return `<button class="faq-card" onclick="BC.openFaq('${faq.id}')"><div class="row start"><span class="pill ${meta[1]}">${meta[0]}</span><span class="faq-arrow">${icon('chevron')}</span></div><h4>${faq.question}</h4><p>${faq.short}</p></button>`;
+    return `<button class="faq-card" data-faq-search="${esc(`${faq.question} ${faq.short} ${faq.category}`.toLowerCase())}" onclick="BC.openFaq('${faq.id}')"><div class="row start"><span class="pill ${meta[1]}">${meta[0]}</span><span class="faq-arrow">${icon('chevron')}</span></div><h4>${faq.question}</h4><p>${faq.short}</p></button>`;
   }
 
   function patientSupport() {
@@ -846,6 +893,7 @@
         <div class="section-heading"><div><h3>Частые вопросы после процедур</h3><p>База ответов с медицинским триажем</p></div><span class="pill">${POSTCARE_FAQS.length} сценариев</span></div>
         <div class="faq-toolbar"><input class="search-input" placeholder="Поиск: отёк, BBL, ожог, ботокс…" value="${esc(state.support.search)}" oninput="BC.filterFaqs(this.value)"/><div class="filter-strip">${categories.map((category) => `<button class="filter-chip ${state.support.category===category?'active':''}" onclick="BC.setFaqCategory('${category}')">${category}</button>`).join('')}</div></div>
         <div class="faq-grid" id="faq-grid">${list.map(supportFaqCard).join('') || '<div class="empty-state">Ничего не найдено. Напишите вопрос в чат.</div>'}</div>
+        <div class="empty-state" id="faq-empty" style="display:none">${icon('search')}<h3>Ничего не найдено</h3><p>Измените запрос или напишите вопрос в чат.</p></div>
       </section>`;
   }
 
@@ -862,7 +910,11 @@
   }
 
   function profileRow(title, status, color) { return `<div class="row" style="padding:11px 0;border-bottom:1px solid var(--line)"><div><strong class="small">${title}</strong></div><span class="pill ${color}">${status}</span></div>`; }
-  function toggleRow(title, subtitle, on) { return `<div class="row" style="padding:10px 0;border-bottom:1px solid var(--line)"><div><strong class="small">${title}</strong><div class="tiny muted" style="margin-top:3px">${subtitle}</div></div><button class="pill ${on ? 'green' : ''}" onclick="BC.toast('${title}: настройка изменена')">${on ? 'Вкл.' : 'Выкл.'}</button></div>`; }
+  function toggleRow(title, subtitle, on, key) {
+    const active = key ? (state.switches[key] ?? on) : on;
+    const handler = key ? `BC.toggleSwitch('${key}',${on})` : `BC.toast('${esc(title)}: настройка изменена')`;
+    return `<div class="row" style="padding:10px 0;border-bottom:1px solid var(--line)"><div><strong class="small">${title}</strong><div class="tiny muted" style="margin-top:3px">${subtitle}</div></div><button class="pill switch ${active ? 'green' : ''}" role="switch" aria-checked="${active}" onclick="${handler}">${active ? 'Вкл.' : 'Выкл.'}</button></div>`;
+  }
 
   function patientMore() {
     return `<div class="grid-2">${moreTile('message','Обратная связь','Чат, врач, памятки и срочная помощь','support')}${moreTile('list','Прайс','Все услуги, категории и цены','price')}${moreTile('doctor','Врачи','Команда и запись к специалисту','doctors')}${moreTile('route','Контакты и маршрут','Парковка, карта и видео проезда','contacts')}${moreTile('newspaper','Новости и статьи','Памятки, акции и рекомендации','news')}${moreTile('user','Профиль','Документы и уведомления','profile')}${moreTile('gift','Сертификаты','Подарить или применить сертификат','finance')}</div>`;
@@ -967,7 +1019,7 @@
   function cashRow(title,amount) { return `<div class="row" style="margin-top:9px"><span class="small muted">${title}</span><strong>${fmt(amount)}</strong></div>`; }
 
   function adminMessages() {
-    return `<div class="grid-main-aside"><div><div class="section-heading"><div><h3>Автоматические триггеры</h3><p>Сообщения связаны со статусом лечения, записью и самочувствием</p></div><button class="section-action" onclick="BC.toast('Новый шаблон создан')">+ Новый шаблон</button></div><div class="grid">${MESSAGE_TRIGGERS.map((trigger) => messageTrigger(trigger)).join('')}</div></div><aside class="grid"><div class="card green"><h3 class="card-title">Результат автоматизации</h3><p class="card-subtitle">Меньше no-show, быстрее обратная связь и раннее выявление реакций.</p><div class="divider"></div><div class="row"><span class="small muted">Доставлено за неделю</span><strong>94%</strong></div><div class="row" style="margin-top:8px"><span class="small muted">Ответ на check-in 24 ч</span><strong>86%</strong></div><div class="row" style="margin-top:8px"><span class="small muted">Срочные случаи переданы врачу</span><strong>100%</strong></div></div><div class="card"><h3 class="card-title">Каналы</h3><div class="divider"></div>${toggleRow('Push','Основной сервисный канал',true)}${toggleRow('SMS','Резервный канал',true)}${toggleRow('WhatsApp','Сопровождение и VIP',true)}</div></aside></div>
+    return `<div class="grid-main-aside"><div><div class="section-heading"><div><h3>Автоматические триггеры</h3><p>Сообщения связаны со статусом лечения, записью и самочувствием</p></div><button class="section-action" onclick="BC.toast('Новый шаблон создан')">+ Новый шаблон</button></div><div class="grid">${MESSAGE_TRIGGERS.map((trigger) => messageTrigger(trigger)).join('')}</div></div><aside class="grid"><div class="card green"><h3 class="card-title">Результат автоматизации</h3><p class="card-subtitle">Меньше no-show, быстрее обратная связь и раннее выявление реакций.</p><div class="divider"></div><div class="row"><span class="small muted">Доставлено за неделю</span><strong>94%</strong></div><div class="row" style="margin-top:8px"><span class="small muted">Ответ на check-in 24 ч</span><strong>86%</strong></div><div class="row" style="margin-top:8px"><span class="small muted">Срочные случаи переданы врачу</span><strong>100%</strong></div></div><div class="card"><h3 class="card-title">Каналы</h3><div class="divider"></div>${toggleRow('Push','Основной сервисный канал',true,'ch-push')}${toggleRow('SMS','Резервный канал',true,'ch-sms')}${toggleRow('WhatsApp','Сопровождение и VIP',true,'ch-wa')}</div></aside></div>
       <section class="section"><div class="section-heading"><div><h3>Послепроцедурные check-in сценарии</h3><p>Автоматически уточняют самочувствие и создают обращение при риске</p></div><span class="pill green">4 сценария активны</span></div><div class="grid-2">${AFTERCARE_FLOWS.map(aftercareFlowCard).join('')}</div></section>`;
   }
 
@@ -1278,7 +1330,18 @@
     },
     attachSupportPhoto() { state.support.attached = !state.support.attached; saveState(); renderApp(); toast(state.support.attached ? 'Фото прикреплено к обращению (демо)' : 'Фото удалено'); },
     requestDoctor(faqId='') { state.support.doctorRequested=true; state.support.chat.push({from:'bot', level:'urgent', text:'Обращение передано врачу. Администратор уточнит детали и согласует формат: ответ в приложении, звонок или очный осмотр.'}); saveState(); closeModal(); state.role='patient'; state.tabs.patient='support'; renderApp(); toast('Обращение врачу создано'); },
-    filterFaqs(value) { state.support.search=value; saveState(); renderApp(); },
+    filterFaqs(value) {
+      state.support.search = value; saveState();
+      const query = value.trim().toLowerCase();
+      let visible = 0;
+      document.querySelectorAll('#faq-grid [data-faq-search]').forEach((card) => {
+        const show = card.dataset.faqSearch.includes(query);
+        card.style.display = show ? '' : 'none';
+        if (show) visible++;
+      });
+      const empty = $('faq-empty');
+      if (empty) empty.style.display = visible ? 'none' : '';
+    },
     setFaqCategory(category) { state.support.category=category; saveState(); renderApp(); },
     callSupportCase(id) { const item=SUPPORT_CASES.find((c)=>c.id===id); toast(`Звонок пациенту ${item.patient} инициирован (демо)`); },
     escalateSupportCase(id) { state.support.caseStatuses[id]='doctor'; saveState(); closeModal(); renderApp(); toast('Обращение передано врачу с высоким приоритетом'); },
@@ -1325,6 +1388,8 @@
     adminCancel(id) { state.adminStatuses[id] = 'canceled'; closeModal(); renderApp(); toast('Визит отменён в демо'); },
     toggleTask(id) { state.tasksDone[id] = !state.tasksDone[id]; renderApp(); toast(state.tasksDone[id] ? 'Задача завершена' : 'Задача возвращена в работу'); },
     toggleMessage(id) { state.messageActive[id] = !(state.messageActive[id] ?? true); renderApp(); toast('Статус триггера изменён'); },
+    toggleSwitch(key, def) { state.switches[key] = !(state.switches[key] ?? def); saveState(); renderApp(); toast(state.switches[key] ? 'Канал включён' : 'Канал выключен'); },
+    toggleTheme() { state.theme = resolvedTheme() === 'dark' ? 'light' : 'dark'; applyTheme(); saveState(); renderApp(); toast(state.theme === 'dark' ? 'Тёмная тема включена' : 'Светлая тема включена'); },
     completeDoctorStage() {
       state.completedStages = Math.min(COURSE_STAGES.length, state.completedStages + 1);
       renderApp();
@@ -1339,6 +1404,18 @@
 
   window.BC = BC;
 
+  function syncFromHash() {
+    const before = viewKey();
+    parseHash();
+    if (viewKey() !== before || !$('main-content')) renderApp();
+  }
+  window.addEventListener('popstate', syncFromHash);
+  window.addEventListener('hashchange', syncFromHash);
+  try {
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (!state.theme) { applyTheme(); renderApp(); } });
+  } catch (_) {}
+
+  applyTheme();
   parseHash();
   renderApp();
 
